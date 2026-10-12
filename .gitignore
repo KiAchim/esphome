@@ -156,3 +156,4 @@ sdkconfig.*
 /dependencies.lock
 
 api-docs/
+/build.log.txt
