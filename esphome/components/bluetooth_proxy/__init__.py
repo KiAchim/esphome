@@ -7,6 +7,7 @@ import esphome.config_validation as cv
 from esphome.const import (
     CONF_ACTIVE,
     CONF_ID,
+    CONF_MAC_ADDRESS,  # JK 2026-10-11: MAC-Whitelist
     PLATFORM_BK72XX,
     PLATFORM_ESP32,
     PLATFORM_LN882X,
@@ -121,6 +122,9 @@ def _esp32_config_schema() -> cv.All:
                         cv.ensure_list(CONNECTION_SCHEMA),
                         cv.Length(min=1, max=esp32_ble.IDF_MAX_CONNECTIONS),
                     ),
+                    # JK 2026-10-11: Liste erlaubter MAC-Adressen fuer GATT-Verbindungen
+                    # (leer/nicht gesetzt = alle erlaubt)
+                    cv.Optional(CONF_MAC_ADDRESS): cv.ensure_list(cv.mac_address),
                 }
             )
             .extend(esp32_ble_tracker.ESP_BLE_DEVICE_SCHEMA)
@@ -336,7 +340,9 @@ CONFIG_SCHEMA = cv.All(
     cv.Schema(
         {
             cv.Optional(CONF_ACTIVE): cv.boolean,
+            # JK 2026-10-11: MAC-Whitelist-Option auch im walkable Schema (Editor/Dashboard)
             cv.Optional(CONF_CACHE_SERVICES): cv.boolean,
+            cv.Optional(CONF_MAC_ADDRESS): cv.ensure_list(cv.mac_address),
             # Bounded by the loosest platform cap so range walkers (the
             # device-builder field-range sync) see a real Range; the
             # per-platform schemas tighten it (1 on rp2) with their own error.
@@ -364,6 +370,11 @@ async def _to_code_esp32(config: ConfigType) -> None:
 
     cg.add(var.set_active(config[CONF_ACTIVE]))
     await cg.add_variable(var.set_ble_hub, config[esp32_ble_tracker.CONF_ESP32_BLE_ID])
+
+    # JK 2026-10-11: MAC-Whitelist an C++ uebergeben; add_mac_address()
+    # entfernt ':' selbst und parst den Hex-String.
+    for mac in config.get(CONF_MAC_ADDRESS, []):
+        cg.add(var.add_mac_address(str(mac)))
 
     # Compiles the scanner-state push slot into the tracker and the matching
     # registration into the proxy; the other hubs are polled instead.
