@@ -13,7 +13,7 @@ from esphome.const import (
     PLATFORM_LN882X,
     PLATFORM_RP2,
 )
-from esphome.core import CORE
+from esphome.core import CORE, MACAddress
 from esphome.schema_extractors import SCHEMA_EXTRACT, schema_extractor
 from esphome.types import ConfigType
 
@@ -79,6 +79,15 @@ BluetoothProxy = bluetooth_proxy_ns.class_("BluetoothProxy", cg.Component)
 _IDF_MAX_CONNECTIONS = 9
 
 
+# JK 2026-10-11: CONFIG_SCHEMA (outer) and the per-platform schema both run, so
+# a value is validated twice. cv.mac_address rejects an already converted
+# MACAddress ("Must be string"), therefore pass those through unchanged.
+def _mac_address_idempotent(value: object) -> MACAddress:
+    if isinstance(value, MACAddress):
+        return value
+    return cv.mac_address(value)
+
+
 @functools.cache
 def _esp32_config_schema() -> cv.All:
     """Build the esp32 schema, importing the esp32 BLE stack only when used."""
@@ -124,7 +133,9 @@ def _esp32_config_schema() -> cv.All:
                     ),
                     # JK 2026-10-11: Liste erlaubter MAC-Adressen fuer GATT-Verbindungen
                     # (leer/nicht gesetzt = alle erlaubt)
-                    cv.Optional(CONF_MAC_ADDRESS): cv.ensure_list(cv.mac_address),
+                    cv.Optional(CONF_MAC_ADDRESS): cv.ensure_list(
+                        _mac_address_idempotent
+                    ),
                 }
             )
             .extend(esp32_ble_tracker.ESP_BLE_DEVICE_SCHEMA)
@@ -340,9 +351,9 @@ CONFIG_SCHEMA = cv.All(
     cv.Schema(
         {
             cv.Optional(CONF_ACTIVE): cv.boolean,
-            # JK 2026-10-11: MAC-Whitelist-Option auch im walkable Schema (Editor/Dashboard)
             cv.Optional(CONF_CACHE_SERVICES): cv.boolean,
-            cv.Optional(CONF_MAC_ADDRESS): cv.ensure_list(cv.mac_address),
+            # JK 2026-10-11: MAC-Whitelist-Option auch im walkable Schema (Editor/Dashboard)
+            cv.Optional(CONF_MAC_ADDRESS): cv.ensure_list(_mac_address_idempotent),
             # Bounded by the loosest platform cap so range walkers (the
             # device-builder field-range sync) see a real Range; the
             # per-platform schemas tighten it (1 on rp2) with their own error.
