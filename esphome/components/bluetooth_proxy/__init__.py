@@ -342,7 +342,7 @@ CONFIG_SCHEMA = cv.All(
             cv.Optional(CONF_ACTIVE): cv.boolean,
             # JK 2026-10-11: MAC-Whitelist-Option auch im walkable Schema (Editor/Dashboard)
             cv.Optional(CONF_CACHE_SERVICES): cv.boolean,
-            cv.Optional(CONF_MAC_ADDRESS): cv.ensure_list(cv.mac_address),
+            cv.Optional(CONF_MAC_ADDRESS): cv.ensure_list(cv.string),
             # Bounded by the loosest platform cap so range walkers (the
             # device-builder field-range sync) see a real Range; the
             # per-platform schemas tighten it (1 on rp2) with their own error.
